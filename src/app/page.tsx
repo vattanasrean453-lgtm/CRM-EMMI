@@ -1726,8 +1726,8 @@ export default function EmmiCRMApp() {
     const list = Object.entries(sellerSalesMap)
       .map(([name, total]) => {
         const u = ALL_USERS.find((x) => x.name.toLowerCase() === name.toLowerCase());
-        // Daily goal is 5 boxes per person; Monthly goal is seller's monthly target
-        const goal = isDaily ? 5 : (u?.goal || 200);
+        // Daily goal is 2 boxes per person; Monthly goal is seller's monthly target
+        const goal = isDaily ? 2 : (u?.goal || 200);
         const percent = Math.min(100, Math.round((total / goal) * 100));
         const initials = u?.initials || name.slice(0, 2).toUpperCase();
         return { name, total, goal, percent, initials };
@@ -1766,7 +1766,7 @@ export default function EmmiCRMApp() {
       yesterday,
       month,
       myGoal,
-      dailyGoal: 5,
+      dailyGoal: 2,
     };
   }, [sales, currentUser, datesInfo]);
 
@@ -1982,7 +1982,7 @@ export default function EmmiCRMApp() {
         todaySales,
         yesterdaySales,
         monthSales,
-        dailyGoal: 5,
+        dailyGoal: 2,
         monthGoal: seller.goal || 200,
         totalCust,
         dueTodayCust,
@@ -2867,7 +2867,7 @@ export default function EmmiCRMApp() {
                     <span>គោលដៅលក់ប្រចាំខែរបស់ក្រុម: 500 ប្រអប់</span>
                   </h4>
                   <p className="text-[11px] text-gray-500">
-                    គោលដៅប្រចាំថ្ងៃម្នាក់ៗ 5 ប្រអប់ · លក់បានសរុបខែនេះ: {datesInfo.monthBoxes} ប្រអប់
+                    គោលដៅប្រចាំថ្ងៃម្នាក់ៗ 2 ប្រអប់ · លក់បានសរុបខែនេះ: {datesInfo.monthBoxes} ប្រអប់
                   </p>
                 </div>
                 <div className="text-right">
@@ -2897,14 +2897,14 @@ export default function EmmiCRMApp() {
                 <h4 className="text-xs font-bold text-gray-700 dark:text-gray-300">
                   តារាងលទ្ធផលលក់តាមអ្នកលក់ ({adminSellerStats.length} នាក់)
                 </h4>
-                <span className="text-[11px] text-gray-400">គោលដៅ 5 ប្រអប់/ថ្ងៃ</span>
+                <span className="text-[11px] text-gray-400">គោលដៅ 2 ប្រអប់/ថ្ងៃ</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {adminSellerStats.map((item) => {
                   const effectiveDaily = item.todaySales > 0 ? item.todaySales : item.yesterdaySales;
-                  const dailyPercent = Math.min(100, Math.round((effectiveDaily / 5) * 100));
-                  const isMet = effectiveDaily >= 5;
+                  const dailyPercent = Math.min(100, Math.round((effectiveDaily / 2) * 100));
+                  const isMet = effectiveDaily >= 2;
 
                   return (
                     <div
@@ -2933,7 +2933,7 @@ export default function EmmiCRMApp() {
                               : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
                           }`}
                         >
-                          {isMet ? "✅ គ្រប់គោលដៅ 5 ប្រអប់" : `⏳ ខ្វះ ${5 - effectiveDaily} ប្រអប់`}
+                          {isMet ? "✅ គ្រប់គោលដៅ 2 ប្រអប់" : `⏳ ខ្វះ ${2 - effectiveDaily} ប្រអប់`}
                         </span>
                       </div>
 
@@ -2944,7 +2944,7 @@ export default function EmmiCRMApp() {
                           <span className="text-sm font-black text-[#7b1e3a] dark:text-pink-300">
                             {item.todaySales}
                           </span>
-                          <span className="text-[10px] text-gray-400"> / 5 ប្រអប់</span>
+                          <span className="text-[10px] text-gray-400"> / 2 ប្រអប់</span>
                         </div>
                         <div className="p-2 rounded-xl bg-gray-50 dark:bg-white/5">
                           <span className="text-[10px] text-gray-400 block">ម្សិលមិញ</span>
