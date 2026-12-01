@@ -4,10 +4,14 @@ import { getSheetValues } from "@/lib/googleSheets";
 export const dynamic = "force-dynamic";
 
 const monthsMap: Record<string, string> = {
-  Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06",
-  Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12",
-  "1": "01", "2": "02", "3": "03", "4": "04", "5": "05", "6": "06",
-  "7": "07", "8": "08", "9": "09", "10": "10", "11": "11", "12": "12",
+  jan: "01", january: "01", feb: "02", february: "02", mar: "03", march: "03",
+  apr: "04", april: "04", may: "05", jun: "06", june: "06",
+  jul: "07", july: "07", aug: "08", august: "08", sep: "09", sept: "09", september: "09",
+  oct: "10", october: "10", nov: "11", november: "11", dec: "12", december: "12",
+  "1": "01", "01": "01", "2": "02", "02": "02", "3": "03", "03": "03",
+  "4": "04", "04": "04", "5": "05", "05": "05", "6": "06", "06": "06",
+  "7": "07", "07": "07", "8": "08", "08": "08", "9": "09", "09": "09",
+  "10": "10", "11": "11", "12": "12",
 };
 
 export async function GET() {
@@ -17,15 +21,15 @@ export async function GET() {
       return NextResponse.json({ configured: false, customers: [], sales: [] });
     }
 
-    // 1. Fetch sales from 'Master data'
-    const masterRows = await getSheetValues(sheetId, "'Master data'!A4:R1600");
+    // 1. Fetch ALL sales from 'Master data' (open-ended range A4:R so it never stops at row 1600)
+    const masterRows = await getSheetValues(sheetId, "'Master data'!A4:R");
     const rawSales = masterRows.filter(
       (r) => r && r[3] && r[3].trim().toLowerCase() === "sale" && r[8]
     );
 
     const sales = rawSales.map((r, idx) => {
       const rawDay = (r[0] || "1").trim().padStart(2, "0");
-      const rawMonth = (r[1] || "10").trim();
+      const rawMonth = (r[1] || "10").trim().toLowerCase();
       const rawYear = (r[2] || "2026").trim();
       const m = monthsMap[rawMonth] || "10";
       const formattedDate = `${rawYear}-${m}-${rawDay}`;
