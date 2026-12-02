@@ -114,14 +114,14 @@ interface UserOption {
 
 const ALL_USERS: UserOption[] = [
   { id: "u0", name: "EMMI Admin", role: "admin", title: "Administrator", initials: "AD" },
-  { id: "u1", name: "Sok Chakriya", role: "seller", title: "Seller", initials: "SC", goal: 250 },
-  { id: "u2", name: "Porch Srey Neat", role: "seller", title: "Seller", initials: "PS", goal: 350 },
-  { id: "u3", name: "Lorn The", role: "seller", title: "Seller", initials: "LT", goal: 200 },
-  { id: "u4", name: "Reaksa", role: "seller", title: "Seller", initials: "RK", goal: 200 },
-  { id: "u5", name: "Leas Sreypov", role: "seller", title: "Seller", initials: "LS", goal: 150 },
-  { id: "u6", name: "Seav Pinh", role: "seller", title: "Seller", initials: "SP", goal: 200 },
-  { id: "u7", name: "Chan Sreypov", role: "seller", title: "Seller", initials: "CS", goal: 100 },
-  { id: "u8", name: "Rachana", role: "seller", title: "Seller", initials: "RC", goal: 150 },
+  { id: "u1", name: "Sok Chakriya", role: "seller", title: "Seller", initials: "SC", goal: 60 },
+  { id: "u2", name: "Porch Srey Neat", role: "seller", title: "Seller", initials: "PS", goal: 60 },
+  { id: "u3", name: "Lorn The", role: "seller", title: "Seller", initials: "LT", goal: 60 },
+  { id: "u4", name: "Reaksa", role: "seller", title: "Seller", initials: "RK", goal: 60 },
+  { id: "u5", name: "Leas Sreypov", role: "seller", title: "Seller", initials: "LS", goal: 60 },
+  { id: "u6", name: "Seav Pinh", role: "seller", title: "Seller", initials: "SP", goal: 60 },
+  { id: "u7", name: "Chan Sreypov", role: "seller", title: "Seller", initials: "CS", goal: 60 },
+  { id: "u8", name: "Rachana", role: "seller", title: "Seller", initials: "RC", goal: 60 },
 ];
 
 const ORDER_FORM_URL =
@@ -1726,8 +1726,8 @@ export default function EmmiCRMApp() {
     const list = Object.entries(sellerSalesMap)
       .map(([name, total]) => {
         const u = ALL_USERS.find((x) => x.name.toLowerCase() === name.toLowerCase());
-        // Daily goal is 2 boxes per person; Monthly goal is seller's monthly target
-        const goal = isDaily ? 2 : (u?.goal || 200);
+        // Daily goal is 2 boxes per person; Monthly goal is 60 boxes per person (2/day × 30 days)
+        const goal = isDaily ? 2 : (u?.goal || 60);
         const percent = Math.min(100, Math.round((total / goal) * 100));
         const initials = u?.initials || name.slice(0, 2).toUpperCase();
         return { name, total, goal, percent, initials };
@@ -1759,7 +1759,7 @@ export default function EmmiCRMApp() {
     });
 
     const u = ALL_USERS.find((x) => x.name.toLowerCase() === userLower);
-    const myGoal = u?.goal || 200;
+    const myGoal = u?.goal || 60;
 
     return {
       today,
@@ -1983,7 +1983,7 @@ export default function EmmiCRMApp() {
         yesterdaySales,
         monthSales,
         dailyGoal: 2,
-        monthGoal: seller.goal || 200,
+        monthGoal: seller.goal || 60,
         totalCust,
         dueTodayCust,
         overdueCust,
@@ -2763,13 +2763,13 @@ export default function EmmiCRMApp() {
             </div>
 
             <div className="p-3 rounded-2xl bg-white/10 border border-white/10 backdrop-blur-sm">
-              <span className="text-pink-200 text-[11px]">🎯 លក់ខែនេះ (តុលា)</span>
+              <span className="text-pink-200 text-[11px]">🎯 លក់ខែនេះ</span>
               <p className="text-xl sm:text-2xl font-black text-amber-300 mt-0.5">
                 {datesInfo.monthBoxes}{" "}
-                <span className="text-xs font-medium text-pink-200">/ 500</span>
+                <span className="text-xs font-medium text-pink-200">/ 480</span>
               </p>
               <p className="text-[10px] text-pink-200/70 mt-0.5">
-                សម្រេច {Math.round((datesInfo.monthBoxes / 500) * 100)}% នៃគោលដៅ
+                សម្រេច {Math.round((datesInfo.monthBoxes / 480) * 100)}% នៃគោលដៅ
               </p>
             </div>
 
@@ -2858,36 +2858,36 @@ export default function EmmiCRMApp() {
             {/* Leadership Business Status with 3-tab Date Filter (Day, Month+Year, Custom) & 4-Stat Sales Summary */}
             {renderLeadershipBusinessStatus()}
 
-            {/* Team Goal 500 Boxes Banner */}
+            {/* Team Goal 480 Boxes Banner */}
             <div className="p-4 rounded-3xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 shadow-sm space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs sm:text-sm font-bold text-[#7b1e3a] dark:text-pink-300 flex items-center gap-1.5">
                     <Target size={16} />
-                    <span>គោលដៅលក់ប្រចាំខែរបស់ក្រុម: 500 ប្រអប់</span>
+                    <span>គោលដៅលក់ប្រចាំខែរបស់ក្រុម: 480 ប្រអប់</span>
                   </h4>
                   <p className="text-[11px] text-gray-500">
-                    គោលដៅប្រចាំថ្ងៃម្នាក់ៗ 2 ប្រអប់ · លក់បានសរុបខែនេះ: {datesInfo.monthBoxes} ប្រអប់
+                    គោលដៅប្រចាំថ្ងៃម្នាក់ៗ 2 ប្រអប់ (60 ប្រអប់/ខែ) · លក់បានសរុបខែនេះ: {datesInfo.monthBoxes} ប្រអប់
                   </p>
                 </div>
                 <div className="text-right">
                   <span className="text-lg font-black text-[#7b1e3a] dark:text-pink-300">
-                    {datesInfo.monthBoxes} / 500
+                    {datesInfo.monthBoxes} / 480
                   </span>
                   <span className="text-xs font-bold text-gray-400 ml-1">
-                    ({Math.round((datesInfo.monthBoxes / 500) * 100)}%)
+                    ({Math.round((datesInfo.monthBoxes / 480) * 100)}%)
                   </span>
                 </div>
               </div>
               <div className="w-full h-3 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-[#7b1e3a] to-amber-500 rounded-full transition-all duration-700"
-                  style={{ width: `${Math.min(100, Math.round((datesInfo.monthBoxes / 500) * 100))}%` }}
+                  style={{ width: `${Math.min(100, Math.round((datesInfo.monthBoxes / 480) * 100))}%` }}
                 />
               </div>
               <div className="flex justify-between text-[11px] text-gray-500 pt-1 border-t border-gray-100 dark:border-white/5">
-                <span>នៅខ្វះ {Math.max(0, 500 - datesInfo.monthBoxes)} ប្រអប់ទៀតដើម្បីសម្រេចគោលដៅក្រុម</span>
-                <span>ខែមុន (កញ្ញា): 292 ប្រអប់</span>
+                <span>នៅខ្វះ {Math.max(0, 480 - datesInfo.monthBoxes)} ប្រអប់ទៀតដើម្បីសម្រេចគោលដៅក្រុម</span>
+                <span>ខែមុន: {datesInfo.lastMonthBoxes} ប្រអប់</span>
               </div>
             </div>
 
