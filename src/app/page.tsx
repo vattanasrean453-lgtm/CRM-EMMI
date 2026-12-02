@@ -114,7 +114,6 @@ interface UserOption {
 
 const ALL_USERS: UserOption[] = [
   { id: "u0", name: "EMMI Admin", role: "admin", title: "Administrator", initials: "AD" },
-  { id: "u1", name: "Sok Chakriya", role: "seller", title: "Seller", initials: "SC", goal: 60 },
   { id: "u2", name: "Porch Srey Neat", role: "seller", title: "Seller", initials: "PS", goal: 60 },
   { id: "u3", name: "Lorn The", role: "seller", title: "Seller", initials: "LT", goal: 60 },
   { id: "u4", name: "Reaksa", role: "seller", title: "Seller", initials: "RK", goal: 60 },
@@ -805,7 +804,7 @@ export default function EmmiCRMApp() {
   // Authentication & session
   const [authChecked, setAuthChecked] = useState<boolean>(false);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
-  const [selectedUser, setSelectedUser] = useState<UserOption>(ALL_USERS[1]); // Default Sok Chakriya
+  const [selectedUser, setSelectedUser] = useState<UserOption>(ALL_USERS[1]); // Default first active seller
   const [adminPassword, setAdminPassword] = useState<string>("");
   const [loginError, setLoginError] = useState<string>("");
   const [loggingIn, setLoggingIn] = useState<boolean>(false);
@@ -821,6 +820,7 @@ export default function EmmiCRMApp() {
   const [darkMode, setDarkMode] = useState<boolean>(false);
   const [fontSize, setFontSize] = useState<"sm" | "md" | "lg">("md");
   const [language, setLanguage] = useState<"km" | "en">("km");
+  const [showWeeklyReminders, setShowWeeklyReminders] = useState<boolean>(false);
 
   // Ranking filters: ថ្ងៃនេះ | ម្សិលមិញ | ខែនេះ
   const [rankingPeriod, setRankingPeriod] = useState<"today" | "yesterday" | "monthly">("monthly");
@@ -1198,11 +1198,16 @@ export default function EmmiCRMApp() {
       const savedAuth = localStorage.getItem("emmi_auth_session");
       if (savedAuth) {
         const parsed = JSON.parse(savedAuth);
-        if (parsed.isLoggedIn) {
+        const stillActive =
+          parsed.currentUser &&
+          ALL_USERS.some((u) => u.name.toLowerCase() === String(parsed.currentUser).toLowerCase());
+        if (parsed.isLoggedIn && stillActive) {
           setIsLoggedIn(true);
           if (parsed.currentUser) setCurrentUser(parsed.currentUser);
           if (parsed.currentRole) setCurrentRole(parsed.currentRole);
           if (parsed.adminViewMode) setAdminViewMode(parsed.adminViewMode);
+        } else if (parsed.isLoggedIn && !stillActive) {
+          localStorage.removeItem("emmi_auth_session");
         }
       }
       const savedFollowups = localStorage.getItem("emmi_followups");
@@ -1215,6 +1220,13 @@ export default function EmmiCRMApp() {
       setAuthChecked(true);
     }
   }, []);
+
+  // Auto scroll to top cleanly whenever switching main tabs
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, [activeTab]);
 
   // Sync dark mode
   useEffect(() => {
@@ -1707,18 +1719,18 @@ export default function EmmiCRMApp() {
   // ==========================================
   const rankings = useMemo(() => {
     const sellerSalesMap: Record<string, number> = {};
+    const activeSellerLookup = new Map<string, string>();
+    ALL_USERS.filter((u) => u.role === "seller").forEach((u) => {
+      activeSellerLookup.set(u.name.toLowerCase(), u.name);
+      sellerSalesMap[u.name] = 0;
+    });
 
     filteredSales.forEach((s) => {
       const seller = s.seller.trim();
       if (!seller) return;
-      sellerSalesMap[seller] = (sellerSalesMap[seller] || 0) + s.quantity;
-    });
-
-    // If viewing and 0 sales yet, make sure users with 0 still show
-    ALL_USERS.filter((u) => u.role === "seller").forEach((u) => {
-      if (!(u.name in sellerSalesMap)) {
-        sellerSalesMap[u.name] = 0;
-      }
+      const matchedName = activeSellerLookup.get(seller.toLowerCase());
+      if (!matchedName) return; // Exclude resigned sellers not in ALL_USERS
+      sellerSalesMap[matchedName] = (sellerSalesMap[matchedName] || 0) + s.quantity;
     });
 
     const isDaily = salesFilterTab === "day";
@@ -2766,10 +2778,10 @@ export default function EmmiCRMApp() {
               <span className="text-pink-200 text-[11px]">🎯 លក់ខែនេះ</span>
               <p className="text-xl sm:text-2xl font-black text-amber-300 mt-0.5">
                 {datesInfo.monthBoxes}{" "}
-                <span className="text-xs font-medium text-pink-200">/ 480</span>
+                <span className="text-xs font-medium text-pink-200">/ 420</span>
               </p>
               <p className="text-[10px] text-pink-200/70 mt-0.5">
-                សម្រេច {Math.round((datesInfo.monthBoxes / 480) * 100)}% នៃគោលដៅ
+                សម្រេច {Math.round((datesInfo.monthBoxes / 420) * 100)}% នៃគោលដៅ
               </p>
             </div>
 
@@ -2858,13 +2870,13 @@ export default function EmmiCRMApp() {
             {/* Leadership Business Status with 3-tab Date Filter (Day, Month+Year, Custom) & 4-Stat Sales Summary */}
             {renderLeadershipBusinessStatus()}
 
-            {/* Team Goal 480 Boxes Banner */}
+            {/* Team Goal 420 Boxes Banner (7 sellers × 60) */}
             <div className="p-4 rounded-3xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 shadow-sm space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs sm:text-sm font-bold text-[#7b1e3a] dark:text-pink-300 flex items-center gap-1.5">
                     <Target size={16} />
-                    <span>គោលដៅលក់ប្រចាំខែរបស់ក្រុម: 480 ប្រអប់</span>
+                    <span>គោលដៅលក់ប្រចាំខែរបស់ក្រុម: 420 ប្រអប់</span>
                   </h4>
                   <p className="text-[11px] text-gray-500">
                     គោលដៅប្រចាំថ្ងៃម្នាក់ៗ 2 ប្រអប់ (60 ប្រអប់/ខែ) · លក់បានសរុបខែនេះ: {datesInfo.monthBoxes} ប្រអប់
@@ -2872,21 +2884,21 @@ export default function EmmiCRMApp() {
                 </div>
                 <div className="text-right">
                   <span className="text-lg font-black text-[#7b1e3a] dark:text-pink-300">
-                    {datesInfo.monthBoxes} / 480
+                    {datesInfo.monthBoxes} / 420
                   </span>
                   <span className="text-xs font-bold text-gray-400 ml-1">
-                    ({Math.round((datesInfo.monthBoxes / 480) * 100)}%)
+                    ({Math.round((datesInfo.monthBoxes / 420) * 100)}%)
                   </span>
                 </div>
               </div>
               <div className="w-full h-3 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-[#7b1e3a] to-amber-500 rounded-full transition-all duration-700"
-                  style={{ width: `${Math.min(100, Math.round((datesInfo.monthBoxes / 480) * 100))}%` }}
+                  style={{ width: `${Math.min(100, Math.round((datesInfo.monthBoxes / 420) * 100))}%` }}
                 />
               </div>
               <div className="flex justify-between text-[11px] text-gray-500 pt-1 border-t border-gray-100 dark:border-white/5">
-                <span>នៅខ្វះ {Math.max(0, 480 - datesInfo.monthBoxes)} ប្រអប់ទៀតដើម្បីសម្រេចគោលដៅក្រុម</span>
+                <span>នៅខ្វះ {Math.max(0, 420 - datesInfo.monthBoxes)} ប្រអប់ទៀតដើម្បីសម្រេចគោលដៅក្រុម</span>
                 <span>ខែមុន: {datesInfo.lastMonthBoxes} ប្រអប់</span>
               </div>
             </div>
@@ -3368,36 +3380,36 @@ export default function EmmiCRMApp() {
   // ==========================================
   const renderRankingLeaderboard = () => {
     const periodLabel =
-      rankingPeriod === "today"
-        ? "ថ្ងៃនេះ"
-        : rankingPeriod === "yesterday"
-        ? "ម្សិលមិញ"
+      salesFilterTab === "day"
+        ? "ប្រចាំថ្ងៃ"
+        : salesFilterTab === "custom"
+        ? "កំណត់កាលបរិច្ឆេទ"
         : "ប្រចាំខែ";
 
     return (
       <div className="space-y-4">
-        {/* Top Primary Switcher: Rank ផលិតផល VS ចំណាត់ថ្នាក់ Report */}
-        <div className="p-1.5 rounded-3xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 flex gap-2 shadow-sm">
+        {/* Top Primary Switcher: iOS Segmented Glass */}
+        <div className="p-1.5 rounded-[24px] ios-segment flex gap-1.5">
           <button
             onClick={() => setRankingCategory("sales")}
-            className={`flex-1 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 py-2.5 rounded-[18px] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               rankingCategory === "sales"
-                ? "bg-[#7b1e3a] text-white shadow-md scale-[1.01]"
-                : "text-gray-600 dark:text-gray-300 hover:text-black"
+                ? "bg-gradient-to-br from-[#9d174d] to-[#881337] text-white shadow-[0_6px_16px_-4px_rgba(136,19,55,0.45)]"
+                : "text-gray-600 dark:text-gray-300 hover:bg-white/60 dark:hover:bg-white/5"
             }`}
           >
-            <Trophy size={16} />
+            <Trophy size={15} />
             <span>Rank ផលិតផល & គោលដៅ</span>
           </button>
           <button
             onClick={() => setRankingCategory("reports")}
-            className={`flex-1 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
+            className={`flex-1 py-2.5 rounded-[18px] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               rankingCategory === "reports"
-                ? "bg-[#7b1e3a] text-white shadow-md scale-[1.01]"
-                : "text-gray-600 dark:text-gray-300 hover:text-black"
+                ? "bg-gradient-to-br from-[#9d174d] to-[#881337] text-white shadow-[0_6px_16px_-4px_rgba(136,19,55,0.45)]"
+                : "text-gray-600 dark:text-gray-300 hover:bg-white/60 dark:hover:bg-white/5"
             }`}
           >
-            <FileText size={16} />
+            <FileText size={15} />
             <span>ចំណាត់ថ្នាក់ទម្លាក់ Report</span>
           </button>
         </div>
@@ -3423,67 +3435,67 @@ export default function EmmiCRMApp() {
               </span>
             </div>
 
-            {/* Olympic 3-Card Podium (matching Screenshot 1) */}
+            {/* Olympic 3-Card Podium (iOS Frosted Glass) */}
             {rankings.length >= 3 && (
-              <div className="grid grid-cols-3 gap-3 items-end pt-4 pb-2">
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3 items-end pt-4 pb-2">
                 {/* #2 Left */}
-                <div className="p-4 rounded-3xl bg-white dark:bg-white/5 border border-sky-100 dark:border-white/10 shadow-sm text-center">
-                  <div className="w-12 h-12 rounded-full bg-pink-100 dark:bg-pink-950/60 text-[#7b1e3a] font-bold text-sm flex items-center justify-center mx-auto mb-2 shadow-sm">
+                <div className="p-3.5 sm:p-4 rounded-[26px] ios-glass text-center">
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-pink-950/60 text-[#881337] dark:text-pink-200 font-bold text-sm flex items-center justify-center mx-auto mb-2 shadow-xs ring-2 ring-white/80">
                     {rankings[1]?.initials}
                   </div>
-                  <p className="text-xs font-bold truncate text-[#230c14] dark:text-white">
+                  <p className="text-xs font-bold truncate text-[#1d1217] dark:text-white">
                     {rankings[1]?.name}
                   </p>
-                  <p className="text-2xl font-black text-[#7b1e3a] dark:text-pink-400 mt-1">
+                  <p className="text-2xl font-black text-[#881337] dark:text-pink-300 mt-1">
                     {rankings[1]?.total}
                   </p>
                   <p className="text-[10px] text-gray-500">ប្រអប់</p>
-                  <span className="inline-block mt-2 px-3 py-0.5 rounded-full bg-gray-100 dark:bg-white/10 text-[10px] font-bold text-gray-700 dark:text-gray-300">
+                  <span className="inline-block mt-2 px-3 py-0.5 rounded-full bg-white/80 dark:bg-white/10 text-[10px] font-bold text-gray-700 dark:text-gray-300 border border-white/80">
                     លេខ 2
                   </span>
                 </div>
 
-                {/* #1 Center - Elevated with Gold Accent */}
-                <div className="p-5 rounded-3xl bg-white dark:bg-white/5 border-2 border-amber-400 dark:border-amber-500 shadow-md text-center transform -translate-y-2">
-                  <div className="w-14 h-14 rounded-full bg-amber-400 text-white font-bold text-base flex items-center justify-center mx-auto mb-1.5 shadow-md">
+                {/* #1 Center - Elevated with Soft Gold Ring */}
+                <div className="p-4 sm:p-5 rounded-[28px] ios-glass-strong ring-2 ring-amber-400/70 text-center transform -translate-y-2">
+                  <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-white font-black text-base flex items-center justify-center mx-auto mb-1.5 shadow-[0_8px_18px_-4px_rgba(245,158,11,0.5)] ring-2 ring-white/90">
                     {rankings[0]?.initials}
                   </div>
                   <div className="text-amber-500 flex justify-center mb-1">
-                    <Award size={20} />
+                    <Award size={19} />
                   </div>
-                  <p className="text-sm font-bold truncate text-[#230c14] dark:text-white">
+                  <p className="text-xs sm:text-sm font-black truncate text-[#1d1217] dark:text-white">
                     {rankings[0]?.name}
                   </p>
-                  <p className="text-3xl font-black text-[#7b1e3a] dark:text-pink-400 mt-1">
+                  <p className="text-3xl font-black text-[#881337] dark:text-pink-300 mt-1">
                     {rankings[0]?.total}
                   </p>
                   <p className="text-[10px] text-gray-500">ប្រអប់</p>
-                  <span className="inline-block mt-2 px-3.5 py-0.5 rounded-full bg-[#fbe9ee] dark:bg-[#3e1321] text-xs font-bold text-[#7b1e3a] dark:text-pink-300">
+                  <span className="inline-block mt-2 px-3.5 py-0.5 rounded-full bg-gradient-to-r from-[#881337] to-[#be185d] text-[11px] font-bold text-white shadow-xs">
                     លេខ 1
                   </span>
                 </div>
 
                 {/* #3 Right */}
-                <div className="p-4 rounded-3xl bg-white dark:bg-white/5 border border-amber-100 dark:border-white/10 shadow-sm text-center">
-                  <div className="w-12 h-12 rounded-full bg-pink-100 dark:bg-pink-950/60 text-[#7b1e3a] font-bold text-sm flex items-center justify-center mx-auto mb-2 shadow-sm">
+                <div className="p-3.5 sm:p-4 rounded-[26px] ios-glass text-center">
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/90 dark:bg-pink-950/60 text-[#881337] dark:text-pink-200 font-bold text-sm flex items-center justify-center mx-auto mb-2 shadow-xs ring-2 ring-white/80">
                     {rankings[2]?.initials}
                   </div>
-                  <p className="text-xs font-bold truncate text-[#230c14] dark:text-white">
+                  <p className="text-xs font-bold truncate text-[#1d1217] dark:text-white">
                     {rankings[2]?.name}
                   </p>
-                  <p className="text-2xl font-black text-[#7b1e3a] dark:text-pink-400 mt-1">
+                  <p className="text-2xl font-black text-[#881337] dark:text-pink-300 mt-1">
                     {rankings[2]?.total}
                   </p>
                   <p className="text-[10px] text-gray-500">ប្រអប់</p>
-                  <span className="inline-block mt-2 px-3 py-0.5 rounded-full bg-gray-100 dark:bg-white/10 text-[10px] font-bold text-gray-700 dark:text-gray-300">
+                  <span className="inline-block mt-2 px-3 py-0.5 rounded-full bg-white/80 dark:bg-white/10 text-[10px] font-bold text-gray-700 dark:text-gray-300 border border-white/80">
                     លេខ 3
                   </span>
                 </div>
               </div>
             )}
 
-            {/* Full Ranking List with Target Progress Bars (matching Screenshot 1) */}
-            <div className="p-5 rounded-3xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 shadow-sm space-y-3">
+            {/* Full Ranking List with Target Progress Bars (iOS Glass) */}
+            <div className="p-4 sm:p-5 rounded-[28px] ios-glass space-y-3">
               <p className="text-xs font-bold text-gray-600 dark:text-gray-400 mb-2">
                 ចំណាត់ថ្នាក់ទាំងអស់ · {periodLabel}
               </p>
@@ -3491,36 +3503,36 @@ export default function EmmiCRMApp() {
               {rankings.map((r, idx) => (
                 <div
                   key={r.name}
-                  className="flex items-center justify-between py-2.5 border-b border-gray-100 dark:border-white/5 last:border-0"
+                  className="flex items-center justify-between gap-2 py-2.5 border-b border-gray-100 dark:border-white/5 last:border-0"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <span className="w-6 text-xs font-bold text-gray-400">#{idx + 1}</span>
-                    <div className="w-10 h-10 rounded-xl bg-pink-50 dark:bg-white/10 text-[#7b1e3a] dark:text-pink-300 font-bold text-xs flex items-center justify-center shadow-sm">
+                  <div className="flex items-center gap-2 sm:gap-3.5 min-w-0 flex-1">
+                    <span className="w-5 sm:w-6 text-xs font-bold text-gray-400 shrink-0">#{idx + 1}</span>
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-pink-50 dark:bg-white/10 text-[#7b1e3a] dark:text-pink-300 font-bold text-xs flex items-center justify-center shadow-sm shrink-0">
                       {r.initials}
                     </div>
-                    <div>
-                      <p className="text-xs sm:text-sm font-bold text-[#230c14] dark:text-white">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs sm:text-sm font-bold text-[#230c14] dark:text-white truncate">
                         {r.name}
                       </p>
-                      <div className="flex items-center gap-2 mt-1">
-                        <div className="w-28 sm:w-48 h-1.5 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden">
+                      <div className="flex items-center gap-1.5 sm:gap-2 mt-1">
+                        <div className="w-16 sm:w-44 h-1.5 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden shrink-0">
                           <div
                             className="h-full bg-[#7b1e3a] rounded-full transition-all"
                             style={{ width: `${r.percent}%` }}
                           />
                         </div>
-                        <span className="text-[10px] text-gray-400">
-                          គោលដៅ {r.goal} {rankingPeriod === "today" || rankingPeriod === "yesterday" ? "ប្រអប់/ថ្ងៃ" : "ប្រអប់"} ({r.percent}%)
+                        <span className="text-[10px] text-gray-400 whitespace-nowrap">
+                          គោលដៅ {r.goal} {salesFilterTab === "day" ? "ប្រអប់/ថ្ងៃ" : "ប្រអប់"} ({r.percent}%)
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="text-right">
-                    <span className="text-base font-black text-[#230c14] dark:text-white">
+                  <div className="text-right shrink-0">
+                    <span className="text-sm sm:text-base font-black text-[#230c14] dark:text-white">
                       {r.total}
                     </span>
-                    <span className="text-xs text-gray-500 ml-1">ប្រអប់</span>
+                    <span className="text-[11px] sm:text-xs text-gray-500 ml-0.5 sm:ml-1">ប្រអប់</span>
                   </div>
                 </div>
               ))}
@@ -3754,25 +3766,20 @@ export default function EmmiCRMApp() {
       AI_CONSULTATION_CATEGORIES[0];
 
     return (
-      <div className="p-3 sm:p-5 rounded-3xl bg-gradient-to-br from-white via-pink-50/40 to-[#fbe9ee]/50 dark:from-[#2a111a] dark:via-[#32131f] dark:to-[#220d15] border border-pink-200/90 dark:border-pink-900/40 shadow-sm space-y-2.5 sm:space-y-3.5">
-        {/* Compact Header */}
+      <div className="p-3.5 sm:p-5 rounded-[28px] ios-glass space-y-3">
+        {/* Clean Minimalist Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-[#7b1e3a] to-[#d6336c] text-white flex items-center justify-center shadow-sm shrink-0">
-              <Bot size={19} />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-[#be185d] via-[#881337] to-[#6b0f2b] text-white flex items-center justify-center shadow-[0_8px_18px_-4px_rgba(136,19,55,0.45)] ring-2 ring-white/90 dark:ring-white/15 shrink-0">
+              <Bot size={18} />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h3 className="text-xs sm:text-base font-black text-gray-900 dark:text-white flex items-center gap-1">
-                  <span>ជំនួយការ AI ប្រឹក្សា & ឆ្លើយភ្ញៀវ</span>
-                  <Sparkles size={13} className="text-amber-500 shrink-0" />
-                </h3>
-                <span className="text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-100 dark:bg-pink-950/60 text-[#7b1e3a] dark:text-pink-300 border border-pink-200 dark:border-pink-800">
-                  📖 ១៧ មេរៀនរោគស្ត្រី
-                </span>
-              </div>
+              <h3 className="text-xs sm:text-base font-black text-[#1d1217] dark:text-white flex items-center gap-1.5">
+                <span className="truncate">ជំនួយការ AI ប្រឹក្សា & ឆ្លើយភ្ញៀវ</span>
+                <Sparkles size={13} className="text-amber-500 shrink-0" />
+              </h3>
               <p className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                ជួយឆ្លើយសំណួរពិបាកៗ • ចុចជ្រើសរើស ឬ Paste សំណួរភ្ញៀវចូលទីនេះ
+                ផ្អែកលើសៀវភៅរោគស្ត្រី ១៧ មេរៀន • Paste សារភ្ញៀវរួចចុចសួរភ្លាម
               </p>
             </div>
           </div>
@@ -3783,7 +3790,7 @@ export default function EmmiCRMApp() {
                 setAiStructured(null);
                 setAiPrompt("");
               }}
-              className="p-1.5 rounded-xl text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-white/5 transition-all shrink-0 cursor-pointer"
+              className="p-2 rounded-2xl bg-white/80 dark:bg-white/10 text-gray-500 hover:text-[#881337] dark:hover:text-white border border-white/90 dark:border-white/10 transition-all active:scale-95 shrink-0 cursor-pointer"
               title="លុបចោលដើម្បីសួរថ្មី"
             >
               <RotateCcw size={15} />
@@ -3791,87 +3798,36 @@ export default function EmmiCRMApp() {
           )}
         </div>
 
-        {/* Category Tabs */}
-        <div className="space-y-2">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-            {AI_CONSULTATION_CATEGORIES.map((cat) => {
-              const isSelected = aiCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setAiCategory(cat.id)}
-                  className={`px-2.5 py-1.5 sm:py-2 rounded-xl text-left transition-all cursor-pointer border ${
-                    isSelected
-                      ? "bg-[#7b1e3a] text-white border-[#7b1e3a] shadow-xs"
-                      : "bg-white/90 dark:bg-white/5 text-gray-700 dark:text-gray-200 border-pink-100 dark:border-white/10 hover:bg-pink-50 dark:hover:bg-white/10"
-                  }`}
-                >
-                  <p className="text-[11px] sm:text-xs font-bold leading-snug">{cat.label}</p>
-                  <p
-                    className={`text-[9px] sm:text-[10px] truncate mt-0.5 ${
-                      isSelected ? "text-pink-100" : "text-gray-400 dark:text-gray-400"
-                    }`}
-                  >
-                    {cat.desc}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Scenarios inside active category - 2-column compact grid on mobile */}
-          <div className="p-2.5 sm:p-3 rounded-2xl bg-white/85 dark:bg-white/5 border border-pink-100/90 dark:border-white/10">
-            <p className="text-[10px] font-bold text-gray-500 dark:text-gray-400 mb-1.5 flex items-center gap-1">
-              <HeartPulse size={11} className="text-[#7b1e3a] dark:text-pink-400 shrink-0" />
-              <span className="truncate">ចុចរើសសំណួររហ័ស ({activeCatObj.label})៖</span>
-            </p>
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5">
-              {activeCatObj.scenarios.map((sc, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => handleAskAi(sc.prompt)}
-                  disabled={aiLoading}
-                  className="px-2 py-1.5 sm:px-2.5 rounded-xl bg-[#fbe9ee]/70 dark:bg-pink-950/40 hover:bg-[#7b1e3a] hover:text-white text-gray-800 dark:text-gray-100 text-[11px] sm:text-xs font-semibold border border-pink-200/80 dark:border-pink-800/40 transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-left truncate"
-                >
-                  {sc.title}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Input Textarea & Ask Button */}
-        <div className="space-y-2">
+        {/* Chat-First Input Bar (Right at the top for instant 1-tap use!) */}
+        <div className="p-2 rounded-[22px] bg-white/85 dark:bg-white/10 border border-white/95 dark:border-white/15 shadow-xs space-y-2 focus-within:ring-2 focus-within:ring-[#9d174d]/35 transition-all">
           <div className="relative">
             <textarea
               rows={2}
               value={aiPrompt}
               onChange={(e) => setAiPrompt(e.target.value)}
-              placeholder="វាយ ឬ Paste សំណួរដែលភ្ញៀវសួរនៅទីនេះ..."
-              className="w-full p-2.5 pr-8 rounded-2xl border border-pink-200 dark:border-white/10 bg-white dark:bg-[#341420] text-xs sm:text-sm text-gray-800 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#7b1e3a] shadow-xs resize-none"
+              placeholder="វាយ ឬ Paste សំណួរដែលភ្ញៀវឆាតមកសួរនៅទីនេះ..."
+              className="w-full p-2 pr-8 bg-transparent text-xs sm:text-sm text-gray-800 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none resize-none"
             />
             {aiPrompt && (
               <button
                 type="button"
                 onClick={() => setAiPrompt("")}
-                className="absolute top-2 right-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xs px-1.5 py-0.5 rounded-md hover:bg-gray-100 dark:hover:bg-white/10 cursor-pointer"
+                className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-gray-100 dark:bg-white/15 text-gray-500 hover:text-gray-800 dark:text-gray-300 text-[11px] flex items-center justify-center cursor-pointer"
               >
                 ✕
               </button>
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight">
-              💡 ពន្យល់អ្នកលក់ + សារឱ្យ Copy ផ្ញើទៅភ្ញៀវ
+          <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-100/80 dark:border-white/10">
+            <span className="text-[10px] text-gray-400 dark:text-gray-400 pl-1 truncate">
+              ✨ សម្តីអ្នកជំនាញធម្មជាតិ + Copy ផ្ញើភ្ញៀវ
             </span>
             <button
               type="button"
               onClick={() => handleAskAi()}
               disabled={aiLoading || !aiPrompt.trim()}
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#7b1e3a] to-[#d6336c] hover:from-[#66162e] hover:to-[#b82658] active:scale-95 text-white text-xs font-bold shadow-md shadow-pink-600/20 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+              className="px-4 py-2 rounded-2xl bg-gradient-to-r from-[#881337] via-[#9d174d] to-[#be185d] hover:brightness-110 active:scale-95 text-white text-xs font-bold shadow-[0_6px_16px_-4px_rgba(157,23,77,0.5)] transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40 shrink-0 whitespace-nowrap"
             >
               {aiLoading ? (
                 <>
@@ -3885,6 +3841,43 @@ export default function EmmiCRMApp() {
                 </>
               )}
             </button>
+          </div>
+        </div>
+
+        {/* Sleek Single-Row Category Pills (Swipeable) + Quick Question Chips */}
+        <div className="space-y-2">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {AI_CONSULTATION_CATEGORIES.map((cat) => {
+              const isSelected = aiCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setAiCategory(cat.id)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer active:scale-95 ${
+                    isSelected
+                      ? "bg-[#881337] text-white shadow-sm"
+                      : "bg-white/75 dark:bg-white/10 text-gray-600 dark:text-gray-300 border border-white/90 dark:border-white/10 hover:bg-white"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {activeCatObj.scenarios.map((sc, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => handleAskAi(sc.prompt)}
+                disabled={aiLoading}
+                className="px-3 py-1.5 rounded-2xl bg-white/80 dark:bg-white/10 hover:bg-[#881337] hover:text-white text-gray-700 dark:text-gray-200 text-[11px] font-semibold border border-white/90 dark:border-white/10 shadow-2xs transition-all active:scale-95 cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                {sc.title}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -4406,15 +4399,15 @@ export default function EmmiCRMApp() {
   // Responsive: Max-width 5xl on desktop, full on mobile!
   // ==========================================
   return (
-    <div className="min-h-screen bg-[#fcf8f9] dark:bg-[#1c0a10] text-[#230c14] dark:text-[#fcf4f6] font-khmer flex justify-center selection:bg-[#7b1e3a] selection:text-white">
-      {/* Mobile Drawer (matching user screenshot 2) */}
+    <div className="min-h-screen bg-transparent text-[#1d1217] dark:text-[#faf4f7] font-khmer flex justify-center selection:bg-[#881337] selection:text-white">
+      {/* Mobile Drawer (iOS Dark Frosted Glass) */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+            className="fixed inset-0 bg-black/45 backdrop-blur-md transition-opacity"
             onClick={() => setDrawerOpen(false)}
           />
-          <div className="relative w-[285px] max-w-[85%] h-full bg-[#3e1321] text-white p-5 flex flex-col justify-between shadow-2xl z-10 animate-drawer overflow-y-auto">
+          <div className="relative w-[290px] max-w-[85%] h-full bg-[#2c0d18]/92 backdrop-blur-2xl border-r border-white/15 text-white p-5 flex flex-col justify-between shadow-2xl z-10 animate-drawer overflow-y-auto">
             <div>
               {/* Drawer Header */}
               <div className="flex items-center justify-between pb-4 border-b border-white/10">
@@ -4671,24 +4664,25 @@ export default function EmmiCRMApp() {
           </div>
         )}
 
-        {/* Top App Header */}
-        <header className="sticky top-0 z-30 bg-[#fcf8f9]/95 dark:bg-[#1c0a10]/95 backdrop-blur-md py-2.5 sm:py-3 border-b border-[#eadadd]/60 dark:border-white/10 flex items-center justify-between gap-2 mb-2">
+        {/* Top App Header (Ultra-Clean Floating iOS Glass Bar - Zero Truncation) */}
+        <header className="sticky top-2 z-30 ios-glass-strong rounded-[22px] px-2.5 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between gap-2 mt-2 mb-3 transition-all">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <button
               onClick={() => setDrawerOpen(true)}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 flex items-center justify-center text-[#7b1e3a] dark:text-pink-300 shadow-sm shrink-0"
+              className="w-9 h-9 rounded-2xl bg-white/85 dark:bg-white/10 border border-white/90 dark:border-white/15 flex items-center justify-center text-[#881337] dark:text-pink-200 shadow-2xs active:scale-95 transition-all shrink-0 cursor-pointer"
+              aria-label="ម៉ឺនុយ"
             >
               <Menu size={18} />
             </button>
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border border-pink-200 dark:border-white/20 shrink-0">
+              <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-white/95 dark:ring-white/20 shadow-xs shrink-0">
                 <img src="/emmi-logo.png" alt="EMMI" className="w-full h-full object-cover" />
               </div>
               <div className="min-w-0">
-                <p className="text-[9px] sm:text-[10px] font-bold text-[#a62b4e] uppercase tracking-wider truncate">
-                  EMMI SALES CRM
+                <p className="text-[9px] font-extrabold text-[#9d174d] dark:text-pink-300/80 uppercase tracking-[0.12em] leading-none">
+                  EMMI CRM
                 </p>
-                <p className="text-[11px] sm:text-xs font-black text-[#230c14] dark:text-white truncate">
+                <p className="text-xs sm:text-sm font-black text-[#1d1217] dark:text-white truncate leading-tight mt-0.5">
                   {activeTab === "dashboard"
                     ? currentRole === "admin"
                       ? "ផ្ទាំង Admin"
@@ -4696,27 +4690,31 @@ export default function EmmiCRMApp() {
                     : activeTab === "ranking"
                     ? "ចំណាត់ថ្នាក់"
                     : activeTab === "customers"
-                    ? "បញ្ជីអតិថិជន"
+                    ? "អតិថិជន"
                     : "របាយការណ៍"}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               onClick={fetchData}
               disabled={loading}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 flex items-center justify-center text-gray-600 dark:text-gray-300 shadow-sm shrink-0"
+              className="w-9 h-9 rounded-2xl bg-white/85 dark:bg-white/10 border border-white/90 dark:border-white/15 flex items-center justify-center text-gray-600 dark:text-gray-200 shadow-2xs active:scale-95 transition-all shrink-0 cursor-pointer"
               title="ទាញយកទិន្នន័យថ្មី"
             >
-              <RefreshCw size={14} className={loading ? "animate-spin text-[#7b1e3a]" : ""} />
+              <RefreshCw size={14} className={loading ? "animate-spin text-[#881337]" : ""} />
             </button>
 
-            <div className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-[#fbe9ee] dark:bg-[#3e1321] border border-[#7b1e3a]/20 flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#7b1e3a] dark:text-pink-300 shadow-sm max-w-[130px] sm:max-w-none">
-              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 shrink-0"></span>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="h-9 px-2.5 sm:px-3 rounded-2xl bg-gradient-to-r from-[#881337]/10 to-[#be185d]/10 dark:from-pink-500/20 dark:to-rose-500/20 border border-white/90 dark:border-white/15 flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#881337] dark:text-pink-200 shadow-2xs max-w-[126px] sm:max-w-none active:scale-95 transition-all cursor-pointer"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-500/25 shrink-0"></span>
               <span className="truncate">{currentUser}</span>
-            </div>
+            </button>
           </div>
         </header>
 
@@ -4745,69 +4743,147 @@ export default function EmmiCRMApp() {
                   </div>
                 )}
 
-                {/* 1. Weekly Reminders (សកម្មភាព និងសាររំលឹកប្រចាំសប្ដាហ៍) - ON THE VERY TOP AS REQUESTED */}
-                <div className="p-4 rounded-3xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-[#7b1e3a] dark:text-pink-300 flex items-center gap-1.5">
-                    <Target size={15} />
-                    <span>សកម្មភាព និងសាររំលឹកប្រចាំសប្ដាហ៍</span>
-                  </h4>
-                  <span className="text-[10px] text-gray-400 font-medium">គោលការណ៍ EMMI</span>
+                {/* 0. Ultra-Clean iOS Quick-Glance Bar (Tap to jump straight to Ranking or Clients) */}
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSalesFilterTab("day");
+                      setActiveTab("ranking");
+                    }}
+                    className="p-3 rounded-[22px] ios-glass text-left active:scale-[0.97] transition-all cursor-pointer"
+                  >
+                    <p className="text-[10px] font-bold text-gray-500 dark:text-gray-400">ថ្ងៃនេះ</p>
+                    <p className="text-base sm:text-lg font-black text-[#881337] dark:text-pink-300 leading-tight mt-0.5">
+                      {myPersonalStats.today}
+                      <span className="text-[11px] font-bold text-gray-400"> / {myPersonalStats.dailyGoal}</span>
+                    </p>
+                    <div className="w-full h-1 rounded-full bg-[#881337]/10 dark:bg-white/10 mt-1.5 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#881337] to-[#ec4899]"
+                        style={{ width: `${Math.min(100, Math.round((myPersonalStats.today / myPersonalStats.dailyGoal) * 100))}%` }}
+                      />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSalesFilterTab("month");
+                      setActiveTab("ranking");
+                    }}
+                    className="p-3 rounded-[22px] ios-glass text-left active:scale-[0.97] transition-all cursor-pointer"
+                  >
+                    <p className="text-[10px] font-bold text-gray-500 dark:text-gray-400">ខែនេះ</p>
+                    <p className="text-base sm:text-lg font-black text-[#1d1217] dark:text-white leading-tight mt-0.5">
+                      {myPersonalStats.month}
+                      <span className="text-[11px] font-bold text-gray-400"> / {myPersonalStats.myGoal}</span>
+                    </p>
+                    <div className="w-full h-1 rounded-full bg-[#881337]/10 dark:bg-white/10 mt-1.5 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500"
+                        style={{ width: `${Math.min(100, Math.round((myPersonalStats.month / myPersonalStats.myGoal) * 100))}%` }}
+                      />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCustomerFilterTab(customerCounts.today > 0 ? "today_followup" : "overdue");
+                      setActiveTab("customers");
+                    }}
+                    className="p-3 rounded-[22px] ios-glass text-left active:scale-[0.97] transition-all cursor-pointer"
+                  >
+                    <p className="text-[10px] font-bold text-gray-500 dark:text-gray-400">Follow Up</p>
+                    <p className="text-base sm:text-lg font-black text-emerald-700 dark:text-emerald-300 leading-tight mt-0.5">
+                      {customerCounts.today}
+                      <span className="text-[11px] font-bold text-gray-400"> នាក់</span>
+                    </p>
+                    <p className="text-[9px] font-bold text-red-500/90 mt-1 truncate">
+                      {customerCounts.overdue > 0 ? `⚠️ ហួស ${customerCounts.overdue}` : "✅ ទាន់ពេល"}
+                    </p>
+                  </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div className="p-2.5 rounded-xl bg-[#fbe9ee]/60 dark:bg-white/5 border border-[#eadadd]/60 dark:border-white/5">
-                    <p className="font-bold text-[#7b1e3a] dark:text-pink-300 mb-0.5">១. វិន័យ</p>
-                    <p className="text-[11px] text-gray-600 dark:text-gray-400">ទម្លាក់ Daily Report រៀងរាល់ល្ងាច</p>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#fbe9ee]/60 dark:bg-white/5 border border-[#eadadd]/60 dark:border-white/5">
-                    <p className="font-bold text-[#7b1e3a] dark:text-pink-300 mb-0.5">២. ការបិទការលក់</p>
-                    <p className="text-[11px] text-gray-600 dark:text-gray-400">ឆាតរកភ្ញៀវចាស់ និងភ្ញៀវគោលដៅ</p>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#fbe9ee]/60 dark:bg-white/5 border border-[#eadadd]/60 dark:border-white/5">
-                    <p className="font-bold text-[#7b1e3a] dark:text-pink-300 mb-0.5">៣. ទម្លាប់</p>
-                    <p className="text-[11px] text-gray-600 dark:text-gray-400">Follow Up ៧ថ្ងៃម្តង មិនអោយខកខាន</p>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#fbe9ee]/60 dark:bg-white/5 border border-[#eadadd]/60 dark:border-white/5">
-                    <p className="font-bold text-[#7b1e3a] dark:text-pink-300 mb-0.5">៤. ផ្នត់គំនិត</p>
-                    <p className="text-[11px] text-gray-600 dark:text-gray-400">ជួយដោះស្រាយបញ្ហាភ្ញៀវដោយស្មោះ</p>
-                  </div>
+                {/* 1. Collapsible 1-Line Weekly Reminders (Saves space, 1-tap to expand) */}
+                <div className="rounded-[22px] ios-glass overflow-hidden transition-all">
+                  <button
+                    type="button"
+                    onClick={() => setShowWeeklyReminders((v) => !v)}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer active:bg-white/40 transition-colors"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-6 h-6 rounded-xl bg-[#881337]/10 dark:bg-pink-500/20 text-[#881337] dark:text-pink-300 flex items-center justify-center shrink-0">
+                        <Target size={13} />
+                      </span>
+                      <span className="text-xs font-extrabold text-[#1d1217] dark:text-white truncate">
+                        គោលការណ៍ & សាររំលឹកប្រចាំសប្ដាហ៍ (៤ ចំណុច)
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-bold text-[#881337] dark:text-pink-300 flex items-center gap-0.5 shrink-0 whitespace-nowrap">
+                      <span>{showWeeklyReminders ? "បិទវិញ" : "មើល"}</span>
+                      <ChevronRight size={13} className={`transition-transform ${showWeeklyReminders ? "rotate-90" : ""}`} />
+                    </span>
+                  </button>
+
+                  {showWeeklyReminders && (
+                    <div className="px-3.5 pb-3.5 pt-1 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs animate-fadeIn">
+                      <div className="p-2.5 rounded-2xl ios-glass-subtle">
+                        <p className="font-extrabold text-[#881337] dark:text-pink-300 mb-0.5 text-[11px]">១. វិន័យ</p>
+                        <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">ទម្លាក់ Daily Report រៀងរាល់ល្ងាច</p>
+                      </div>
+                      <div className="p-2.5 rounded-2xl ios-glass-subtle">
+                        <p className="font-extrabold text-[#881337] dark:text-pink-300 mb-0.5 text-[11px]">២. ការបិទការលក់</p>
+                        <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">ឆាតរកភ្ញៀវចាស់ និងភ្ញៀវគោលដៅ</p>
+                      </div>
+                      <div className="p-2.5 rounded-2xl ios-glass-subtle">
+                        <p className="font-extrabold text-[#881337] dark:text-pink-300 mb-0.5 text-[11px]">៣. ទម្លាប់</p>
+                        <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">Follow Up ៧ថ្ងៃម្តង មិនឱ្យខកខាន</p>
+                      </div>
+                      <div className="p-2.5 rounded-2xl ios-glass-subtle">
+                        <p className="font-extrabold text-[#881337] dark:text-pink-300 mb-0.5 text-[11px]">៤. ផ្នត់គំនិត</p>
+                        <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed">ជួយដោះស្រាយបញ្ហាភ្ញៀវដោយស្មោះ</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
 
               {/* 2. EMMI AI Sales & Gynecologist Specialist */}
               {renderAiSalesAssistant()}
 
-              {/* 3. Interactive Seller Skill Quiz (តេស្តសាកល្បងសមត្ថភាពអ្នកលក់ ៤ ជម្រើស មិនជាន់គ្នា + ដាក់ពិន្ទុ) */}
-              <div className="p-4 sm:p-5 rounded-3xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 shadow-sm space-y-4">
+              {/* 3. Interactive Seller Skill Quiz (iOS Glass Card) */}
+              <div className="p-4 sm:p-5 rounded-[28px] ios-glass space-y-4">
                 {/* Quiz Header & Scoreboard */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-gray-100 dark:border-white/10">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-white/70 dark:border-white/10">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="text-xs sm:text-sm font-black text-[#230c14] dark:text-white flex items-center gap-1.5">
-                        <Award size={17} className="text-[#7b1e3a] dark:text-pink-300" />
+                      <h4 className="text-xs sm:text-sm font-black text-[#1d1217] dark:text-white flex items-center gap-1.5">
+                        <span className="w-6 h-6 rounded-xl bg-[#881337]/10 dark:bg-pink-500/20 text-[#881337] dark:text-pink-300 flex items-center justify-center shrink-0">
+                          <Award size={14} />
+                        </span>
                         <span>តេស្តសាកល្បងសមត្ថភាពអ្នកលក់ (៤ ជម្រើស)</span>
                       </h4>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                        ♾️ សំណួរឆ្លាស់គ្នាគ្មានដែនកំណត់ • មិនជាន់គ្នា
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100/80 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 border border-white/80 dark:border-amber-800">
+                        ♾️ ឆ្លាស់គ្នា • មិនជាន់គ្នា
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-500 mt-0.5">
-                      វាស់ស្ទង់ចំណេះដឹងពី «សៀវភៅ រោគស្ត្រី ទាំង ១៧ មេរៀន» (AI បង្កើតសំណួរថ្មីៗឆ្លាស់គ្នាដោយស្វ័យប្រវត្តិ) • ឆ្លើយត្រូវ +10 ពិន្ទុ
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      វាស់ស្ទង់ចំណេះដឹង «សៀវភៅ រោគស្ត្រី ១៧ មេរៀន» • ឆ្លើយត្រូវ +10 ពិន្ទុ
                     </p>
                   </div>
 
                   {/* Score Badges */}
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <div className="px-3 py-1.5 rounded-xl bg-[#fbe9ee] dark:bg-[#3e1321] border border-[#7b1e3a]/20 text-xs font-black text-[#7b1e3a] dark:text-pink-200 flex items-center gap-1">
+                    <div className="px-3 py-1.5 rounded-2xl bg-white/80 dark:bg-[#3e1321] border border-white/90 dark:border-pink-800/40 text-xs font-black text-[#881337] dark:text-pink-200 flex items-center gap-1 shadow-2xs">
                       <Trophy size={13} className="text-amber-500" />
                       <span>ពិន្ទុ៖ {quizScore}</span>
                     </div>
-                    <div className="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    <div className="px-2.5 py-1.5 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-white/80 dark:border-emerald-800/50 text-xs font-bold text-emerald-700 dark:text-emerald-300 shadow-2xs">
                       ✅ ត្រូវ {quizCorrectCount}/{quizAnsweredCount}
                     </div>
                     {quizStreak > 1 && (
-                      <div className="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 text-xs font-bold text-amber-700 dark:text-amber-300">
+                      <div className="px-2.5 py-1.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-white/80 text-xs font-bold text-amber-700 dark:text-amber-300 shadow-2xs">
                         🔥 {quizStreak} ជាប់គ្នា
                       </div>
                     )}
@@ -4815,7 +4891,7 @@ export default function EmmiCRMApp() {
                       <button
                         type="button"
                         onClick={handleResetQuizScore}
-                        className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/10 transition-all cursor-pointer"
+                        className="p-2 rounded-2xl bg-white/70 dark:bg-white/10 text-gray-400 hover:text-gray-700 dark:hover:text-white transition-all cursor-pointer"
                         title="កំណត់ពិន្ទុឡើងវិញ"
                       >
                         <RotateCcw size={14} />
@@ -4825,16 +4901,16 @@ export default function EmmiCRMApp() {
                 </div>
 
                 {/* Question Box */}
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-[#fcf8f9] to-[#fbe9ee]/50 dark:from-white/5 dark:to-white/10 border border-pink-100 dark:border-white/10 space-y-2">
+                <div className="p-3.5 sm:p-4 rounded-[22px] ios-glass-subtle space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-lg bg-[#7b1e3a] text-white">
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#881337] to-[#be185d] text-white shadow-2xs">
                       📖 {quizCurrent.lesson}
                     </span>
                     <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400">
-                      សំណួរទី #{quizAnsweredCount + (quizSelectedIdx !== null ? 0 : 1)} {quizPrefetching ? "• ✨ កំពុងបង្កើតសំណួរថ្មីបន្ថែម..." : "• 🔀 ឆ្លាស់មេរៀន"}
+                      សំណួរទី #{quizAnsweredCount + (quizSelectedIdx !== null ? 0 : 1)} {quizPrefetching ? "• ✨ កំពុងបង្កើតថ្មី..." : "• 🔀 ឆ្លាស់មេរៀន"}
                     </span>
                   </div>
-                  <p className="text-xs sm:text-sm font-bold text-[#230c14] dark:text-white leading-relaxed pt-1">
+                  <p className="text-xs sm:text-sm font-bold text-[#1d1217] dark:text-white leading-relaxed pt-1">
                     {quizCurrent.question}
                   </p>
                 </div>
@@ -4848,9 +4924,9 @@ export default function EmmiCRMApp() {
                     const isCorrectOption = idx === quizCurrent.correctIndex;
 
                     let btnStyle =
-                      "bg-gray-50/90 dark:bg-white/5 border-gray-200 dark:border-white/10 text-gray-800 dark:text-gray-100 hover:border-[#7b1e3a] hover:bg-[#fbe9ee]/40";
+                      "bg-white/80 dark:bg-white/5 border-white/90 dark:border-white/10 text-gray-800 dark:text-gray-100 hover:border-[#881337]/40 hover:bg-white shadow-2xs";
                     let badgeStyle =
-                      "bg-white dark:bg-white/10 text-[#7b1e3a] dark:text-pink-300 border border-pink-200 dark:border-white/10";
+                      "bg-[#881337]/10 dark:bg-white/10 text-[#881337] dark:text-pink-300 border border-white/80 dark:border-white/10";
 
                     if (isAnswered) {
                       if (isCorrectOption) {
@@ -4927,15 +5003,15 @@ export default function EmmiCRMApp() {
                     </p>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between pt-1 text-[11px] text-gray-400">
-                    <span>👆 សូមចុចជ្រើសរើសចម្លើយ ក, ខ, គ ឬ ឃ ខាងលើដើម្បីទទួលបានពិន្ទុ</span>
+                  <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-gray-400">
+                    <span className="leading-snug">👆 ចុចជ្រើសរើសចម្លើយ ក, ខ, គ ឬ ឃ ដើម្បីទទួលពិន្ទុ</span>
                     <button
                       type="button"
                       onClick={handleNextQuizQuestion}
-                      className="text-xs font-bold text-[#7b1e3a] dark:text-pink-300 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#fbe9ee]/70 dark:bg-white/10 text-[11px] font-bold text-[#7b1e3a] dark:text-pink-300 hover:bg-[#fbe9ee] flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <span>ប្តូរសំណួរផ្សេង</span>
-                      <ChevronRight size={14} />
+                      <ChevronRight size={13} />
                     </button>
                   </div>
                 )}
@@ -5018,7 +5094,7 @@ export default function EmmiCRMApp() {
               </div>
 
               {/* Sub-Tab Filter Pills */}
-              <div className="flex gap-2 overflow-x-auto pb-1 text-xs">
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 text-xs">
                 <button
                   onClick={() => setCustomerFilterTab("today_followup")}
                   className={`px-3.5 py-2 rounded-xl font-bold whitespace-nowrap transition-all ${
@@ -5071,16 +5147,16 @@ export default function EmmiCRMApp() {
                 </button>
               </div>
 
-              {/* Search Box & Month Filter Row (ដាក់ខែអោយរើសផង) */}
+              {/* Search Box & Month Filter Row (iOS Glass) */}
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="relative flex-1">
-                  <Search size={16} className="absolute left-3.5 top-3.5 text-gray-400 pointer-events-none" />
+                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="ស្វែងរកតាម ឈ្មោះ លេខទូរសព្ទ ឬទីតាំង..."
-                    className="w-full h-11 pl-10 pr-3 rounded-xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 text-xs outline-none focus:border-[#7b1e3a]"
+                    className="w-full h-11 pl-10 pr-3.5 rounded-2xl ios-glass text-xs outline-none focus:ring-2 focus:ring-[#9d174d]/30"
                   />
                 </div>
 
@@ -5089,7 +5165,7 @@ export default function EmmiCRMApp() {
                   <select
                     value={customerMonthFilter}
                     onChange={(e) => setCustomerMonthFilter(e.target.value)}
-                    className="w-full sm:w-auto h-11 px-3.5 pr-8 rounded-xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 text-xs font-bold text-[#7b1e3a] dark:text-pink-300 outline-none appearance-none cursor-pointer shadow-sm"
+                    className="w-full sm:w-auto px-3.5 py-2.5 rounded-2xl ios-glass text-xs font-bold text-[#881337] dark:text-pink-300 outline-none cursor-pointer"
                   >
                     <option value="all">📅 គ្រប់ខែទាំងអស់</option>
                     {availableCustomerMonths.map((m) => (
@@ -5098,9 +5174,6 @@ export default function EmmiCRMApp() {
                       </option>
                     ))}
                   </select>
-                  <div className="absolute right-2.5 top-3.5 pointer-events-none text-gray-400">
-                    <ChevronRight size={14} className="rotate-90" />
-                  </div>
                 </div>
               </div>
 
@@ -5166,12 +5239,12 @@ export default function EmmiCRMApp() {
                     return (
                       <div
                         key={c.id}
-                        className={`p-4 rounded-3xl bg-white dark:bg-white/5 border transition-all shadow-sm space-y-3 ${
+                        className={`p-4 rounded-[26px] ios-glass transition-all space-y-3 ${
                           info.isFollowedUp && !info.isNextOverdue
-                            ? "border-emerald-200 dark:border-emerald-800/40 bg-emerald-50/10"
+                            ? "ring-1 ring-emerald-300/60 dark:ring-emerald-700/40"
                             : (!info.isFollowedUp && c.isOverdue) || info.isNextOverdue
-                            ? "border-red-300 dark:border-red-900/60 bg-red-50/15"
-                            : "border-[#eadadd] dark:border-white/10"
+                            ? "ring-1 ring-red-300/70 dark:ring-red-800/50"
+                            : ""
                         }`}
                       >
                         {/* Header: Name, Boxes & Status Badges */}
@@ -5191,26 +5264,26 @@ export default function EmmiCRMApp() {
                           </div>
 
                           {/* Top Badges */}
-                          <div className="flex flex-col items-end gap-1">
+                          <div className="flex flex-col items-end gap-1 shrink-0">
                             {info.isFollowedUp && !info.isNextOverdue && !info.isNextDueToday ? (
-                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-black border border-emerald-300 dark:border-emerald-700 shrink-0 flex items-center gap-1">
-                                <CheckCircle2 size={11} className="text-emerald-600" />
+                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-[10px] font-black border border-emerald-300 dark:border-emerald-700 shrink-0 whitespace-nowrap flex items-center gap-1">
+                                <CheckCircle2 size={11} className="text-emerald-600 shrink-0" />
                                 <span>Follow រួច ({info.totalFollowCount}ដង)</span>
                               </span>
                             ) : info.isNextDueToday || c.isDueToday ? (
-                              <span className="px-3 py-1 rounded-full bg-[#fbe9ee] text-[#7b1e3a] dark:bg-[#3e1321] dark:text-pink-300 text-[10px] font-black border border-[#7b1e3a]/30 shrink-0">
+                              <span className="px-2.5 py-1 rounded-full bg-[#fbe9ee] text-[#7b1e3a] dark:bg-[#3e1321] dark:text-pink-300 text-[10px] font-black border border-[#7b1e3a]/30 shrink-0 whitespace-nowrap">
                                 ⏰ ត្រូវ Follow ថ្ងៃនេះ
                               </span>
                             ) : (!info.isFollowedUp && c.isOverdue) || info.isNextOverdue ? (
-                              <span className="px-3 py-1 rounded-full bg-red-600 text-white text-[11px] font-black shadow-sm shrink-0 flex items-center gap-1 animate-pulse">
+                              <span className="px-2.5 py-1 rounded-full bg-red-600 text-white text-[10px] font-black shadow-sm shrink-0 whitespace-nowrap flex items-center gap-1 animate-pulse">
                                 ⚠️ ហួស {c.overdueDays || 1} ថ្ងៃ
                               </span>
                             ) : c.isNearRunout ? (
-                              <span className="px-2.5 py-1 rounded-full bg-amber-500 text-white text-[10px] font-black shadow-sm shrink-0">
+                              <span className="px-2.5 py-1 rounded-full bg-amber-500 text-white text-[10px] font-black shadow-sm shrink-0 whitespace-nowrap">
                                 🔥 ជិតអស់ ({c.daysSincePurchase}/{c.boxes * 15}ថ្ងៃ)
                               </span>
                             ) : (
-                              <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 text-[10px] font-medium shrink-0">
+                              <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300 text-[10px] font-medium shrink-0 whitespace-nowrap">
                                 កំពុងប្រើ ({c.daysSincePurchase}ថ្ងៃ)
                               </span>
                             )}
@@ -5311,40 +5384,29 @@ export default function EmmiCRMApp() {
                           )}
                         </div>
 
-                        {/* Action Buttons */}
-                        <div className="flex items-center justify-between pt-1 border-t border-gray-100 dark:border-white/5">
-                          <div className="text-[11px] text-gray-500">
-                            {info.isFollowedUp ? (
-                              <span className="text-emerald-700 dark:text-emerald-400 font-bold">
-                                ✅ កំពុងតាមដានជាប់លាប់
-                              </span>
-                            ) : c.isDueToday ? (
-                              <span className="text-[#7b1e3a] dark:text-pink-300 font-bold">
-                                ⏰ ភ្ញៀវត្រូវតាមដានថ្ងៃនេះ
-                              </span>
-                            ) : (
-                              <span>រង់ចាំជុំបន្ទាប់</span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            {cleanPhone && (
-                              <a
-                                href={`tel:${cleanPhone}`}
-                                className="h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all"
-                              >
-                                <Phone size={13} />
-                                <span>តេផ្ទាល់</span>
-                              </a>
-                            )}
-                            <button
-                              onClick={() => openFollowUpModal(c)}
-                              className="h-9 px-3.5 rounded-xl bg-[#7b1e3a] hover:bg-[#66162e] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all"
+                        {/* Action Buttons (Thumb-Friendly iOS Full-Width Pair) */}
+                        <div className="pt-2 border-t border-white/70 dark:border-white/10 grid grid-cols-2 gap-2">
+                          {cleanPhone ? (
+                            <a
+                              href={`tel:${cleanPhone}`}
+                              className="h-10 px-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:brightness-105 active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-[0_6px_14px_-4px_rgba(16,185,129,0.45)] transition-all"
                             >
-                              <CheckCircle2 size={14} />
-                              <span>{info.isFollowedUp ? "+ Follow បន្ត" : "+ Follow Up"}</span>
-                            </button>
-                          </div>
+                              <Phone size={14} />
+                              <span>តេផ្ទាល់</span>
+                            </a>
+                          ) : (
+                            <div className="h-10 px-3 rounded-2xl bg-gray-100/80 dark:bg-white/5 text-gray-400 font-bold text-xs flex items-center justify-center gap-1.5">
+                              <Phone size={14} />
+                              <span>គ្មានលេខ</span>
+                            </div>
+                          )}
+                          <button
+                            onClick={() => openFollowUpModal(c)}
+                            className="h-10 px-3 rounded-2xl bg-gradient-to-r from-[#881337] to-[#be185d] hover:brightness-110 active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-[0_6px_14px_-4px_rgba(136,19,55,0.45)] transition-all cursor-pointer"
+                          >
+                            <CheckCircle2 size={14} />
+                            <span>{info.isFollowedUp ? "+ Follow បន្ត" : "+ Follow Up"}</span>
+                          </button>
                         </div>
                       </div>
                     );
@@ -5375,8 +5437,8 @@ export default function EmmiCRMApp() {
           {activeTab === "reports" && (
             <div className="space-y-4 animate-fadeIn">
               {/* Header Title (matching Screenshot 7) */}
-              <div className="flex items-start justify-between">
-                <div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
                   <h2 className="text-xl font-black text-[#230c14] dark:text-white">
                     របាយការណ៍របស់ខ្ញុំ
                   </h2>
@@ -5384,30 +5446,30 @@ export default function EmmiCRMApp() {
                     បំពេញ Daily Report នៅចុងថ្ងៃ រួច Admin នឹងឃើញ Report នេះក្នុងទំព័ររបស់គាត់។
                   </p>
                 </div>
-                <div className="px-3 py-1.5 rounded-xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 text-xs font-bold text-gray-600 dark:text-gray-300 shadow-sm flex items-center gap-1.5">
-                  <Calendar size={13} />
+                <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 text-[11px] font-bold text-gray-600 dark:text-gray-300 shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                  <Calendar size={13} className="shrink-0" />
                   <span>ទិន្នន័យចុងក្រោយ</span>
                 </div>
               </div>
 
-              {/* Sub-Tab Switcher (matching Screenshot 7) */}
-              <div className="p-1 rounded-2xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 flex gap-1 shadow-sm max-w-md mx-auto sm:max-w-none">
+              {/* Sub-Tab Switcher (iOS Segmented Glass) */}
+              <div className="p-1.5 rounded-[22px] ios-segment flex gap-1.5 max-w-md mx-auto sm:max-w-none">
                 <button
                   onClick={() => setReportSubTab("daily")}
-                  className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                  className={`flex-1 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                     reportSubTab === "daily"
-                      ? "bg-[#7b1e3a] text-white shadow-sm"
-                      : "text-gray-600 dark:text-gray-300"
+                      ? "bg-gradient-to-br from-[#9d174d] to-[#881337] text-white shadow-[0_6px_16px_-4px_rgba(136,19,55,0.45)]"
+                      : "text-gray-600 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-white/5"
                   }`}
                 >
                   បំពេញប្រចាំថ្ងៃ
                 </button>
                 <button
                   onClick={() => setReportSubTab("weekly")}
-                  className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                  className={`flex-1 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
                     reportSubTab === "weekly"
-                      ? "bg-[#7b1e3a] text-white shadow-sm"
-                      : "text-gray-600 dark:text-gray-300"
+                      ? "bg-gradient-to-br from-[#9d174d] to-[#881337] text-white shadow-[0_6px_16px_-4px_rgba(136,19,55,0.45)]"
+                      : "text-gray-600 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-white/5"
                   }`}
                 >
                   សង្ខេបប្រចាំសប្ដាហ៍
@@ -5415,10 +5477,10 @@ export default function EmmiCRMApp() {
               </div>
 
               {reportSubTab === "daily" ? (
-                /* Daily Report Form (matching Screenshot 7) */
+                /* Daily Report Form (iOS Glass) */
                 <form
                   onSubmit={handleSubmitReport}
-                  className="p-5 rounded-3xl bg-white dark:bg-white/5 border border-[#eadadd] dark:border-white/10 shadow-sm space-y-4 overflow-hidden"
+                  className="p-5 rounded-[28px] ios-glass space-y-4 overflow-hidden"
                 >
                   <div>
                     <span className="inline-block px-3 py-0.5 rounded-full bg-pink-100 dark:bg-[#3e1321] text-[10px] font-bold text-[#7b1e3a] dark:text-pink-300 mb-1">
@@ -5584,20 +5646,20 @@ export default function EmmiCRMApp() {
           {activeTab === "order" && renderOrderTab()}
         </main>
 
-        {/* Floating Bottom Navigation Bar (matching user screenshots 1, 3, 4) */}
-        <nav className="fixed bottom-3.5 sm:bottom-5 left-0 right-0 z-40 flex justify-center pointer-events-none px-4">
-          <div className="w-full max-w-md h-16 rounded-full bg-white/95 dark:bg-[#2a111a]/95 backdrop-blur-md border border-[#eadadd] dark:border-white/10 shadow-xl flex items-center justify-around px-2 pointer-events-auto">
+        {/* Floating iOS Glass Bottom Dock */}
+        <nav className="fixed bottom-3.5 sm:bottom-5 left-0 right-0 z-40 flex justify-center pointer-events-none px-3.5">
+          <div className="w-full max-w-md h-[66px] rounded-[30px] ios-dock flex items-center justify-around px-2 pointer-events-auto">
             {/* 1. Dashboard */}
             <button
               onClick={() => setActiveTab("dashboard")}
-              className={`flex flex-col items-center justify-center w-14 py-1 transition-all ${
+              className={`flex flex-col items-center justify-center flex-1 min-w-0 py-1.5 mx-0.5 rounded-2xl transition-all cursor-pointer ${
                 activeTab === "dashboard"
-                  ? "text-[#7b1e3a] dark:text-pink-400 font-bold scale-105"
+                  ? "bg-[#881337]/10 dark:bg-pink-400/15 text-[#881337] dark:text-pink-300 font-bold"
                   : "text-gray-500 hover:text-gray-900 dark:text-gray-400"
               }`}
             >
               <LayoutGrid size={18} />
-              <span className="text-[10px] mt-0.5">{language === "en" ? "Home" : "ទំព័រដើម"}</span>
+              <span className="text-[10px] mt-0.5 whitespace-nowrap">{language === "en" ? "Home" : "ទំព័រដើម"}</span>
             </button>
 
             {/* 2. Customers */}
@@ -5608,14 +5670,14 @@ export default function EmmiCRMApp() {
                   setCustomerFilterTab("overdue");
                 }
               }}
-              className={`flex flex-col items-center justify-center w-14 py-1 relative transition-all ${
+              className={`flex flex-col items-center justify-center flex-1 min-w-0 py-1.5 mx-0.5 rounded-2xl relative transition-all cursor-pointer ${
                 activeTab === "customers"
-                  ? "text-[#7b1e3a] dark:text-pink-400 font-bold scale-105"
+                  ? "bg-[#881337]/10 dark:bg-pink-400/15 text-[#881337] dark:text-pink-300 font-bold"
                   : "text-gray-500 hover:text-gray-900 dark:text-gray-400"
               }`}
             >
               <Users size={18} />
-              <span className="text-[10px] mt-0.5">{language === "en" ? "Clients" : "អតិថិជន"}</span>
+              <span className="text-[10px] mt-0.5 whitespace-nowrap">{language === "en" ? "Clients" : "អតិថិជន"}</span>
               {customerCounts.today > 0 ? (
                 <span className="absolute top-1 right-3 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-white"></span>
               ) : customerCounts.overdue > 0 ? (
@@ -5623,44 +5685,44 @@ export default function EmmiCRMApp() {
               ) : null}
             </button>
 
-            {/* 3. Center Order Button (Elevated Circle) -> Direct Link */}
-            <div className="relative -top-3">
+            {/* 3. Center Order Button (Elevated iOS Glass Pill) -> Direct Link */}
+            <div className="relative -top-3 shrink-0 mx-1">
               <a
                 href={ORDER_FORM_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={language === "en" ? "Place Order" : "កុម្ម៉ង់ទំនិញ"}
-                className="w-[52px] h-[52px] rounded-full bg-[#7b1e3a] hover:bg-[#66162e] active:scale-95 text-white flex flex-col items-center justify-center shadow-lg border-2 border-white dark:border-[#2a111a] transition-all cursor-pointer"
+                className="w-[54px] h-[54px] rounded-full bg-gradient-to-br from-[#9d174d] via-[#881337] to-[#6b0f2b] hover:brightness-110 active:scale-95 text-white flex flex-col items-center justify-center shadow-[0_10px_24px_-6px_rgba(136,19,55,0.6)] ring-[3px] ring-white/90 dark:ring-[#220e16] transition-all cursor-pointer"
               >
-                <ShoppingBag size={20} />
-                <span className="text-[9px] font-bold">{language === "en" ? "Order" : "កុម្ម៉ង់"}</span>
+                <ShoppingBag size={19} />
+                <span className="text-[9px] font-bold whitespace-nowrap">{language === "en" ? "Order" : "កុម្ម៉ង់"}</span>
               </a>
             </div>
 
             {/* 4. Reports */}
             <button
               onClick={() => setActiveTab("reports")}
-              className={`flex flex-col items-center justify-center w-14 py-1 transition-all ${
+              className={`flex flex-col items-center justify-center flex-1 min-w-0 py-1.5 mx-0.5 rounded-2xl transition-all cursor-pointer ${
                 activeTab === "reports"
-                  ? "text-[#7b1e3a] dark:text-pink-400 font-bold scale-105"
+                  ? "bg-[#881337]/10 dark:bg-pink-400/15 text-[#881337] dark:text-pink-300 font-bold"
                   : "text-gray-500 hover:text-gray-900 dark:text-gray-400"
               }`}
             >
               <FileText size={18} />
-              <span className="text-[10px] mt-0.5">{language === "en" ? "Reports" : "របាយការណ៍"}</span>
+              <span className="text-[10px] mt-0.5 whitespace-nowrap">{language === "en" ? "Reports" : "របាយការណ៍"}</span>
             </button>
 
             {/* 5. Ranking */}
             <button
               onClick={() => setActiveTab("ranking")}
-              className={`flex flex-col items-center justify-center w-14 py-1 transition-all ${
+              className={`flex flex-col items-center justify-center flex-1 min-w-0 py-1.5 mx-0.5 rounded-2xl transition-all cursor-pointer ${
                 activeTab === "ranking"
-                  ? "text-[#7b1e3a] dark:text-pink-400 font-bold scale-105"
+                  ? "bg-[#881337]/10 dark:bg-pink-400/15 text-[#881337] dark:text-pink-300 font-bold"
                   : "text-gray-500 hover:text-gray-900 dark:text-gray-400"
               }`}
             >
               <Trophy size={18} />
-              <span className="text-[10px] mt-0.5">{language === "en" ? "Ranking" : "ចំណាត់ថ្នាក់"}</span>
+              <span className="text-[10px] mt-0.5 whitespace-nowrap">{language === "en" ? "Ranking" : "ចំណាត់ថ្នាក់"}</span>
             </button>
           </div>
         </nav>
